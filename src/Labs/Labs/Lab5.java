@@ -26,6 +26,34 @@ public class Lab5 {
                 + ", consumate " + (Y * Z) + ", in depozit au ramas " + depozit.size());
     }
 
+    // ===== CONSUMATOR =====
+    static class Consumator implements Runnable {
+        private final int id;
+
+        Consumator(int id) {
+            this.id = id;
+        }
+
+        @Override
+        public void run() {
+            int luate = 0; // сколько взял именно этот потребитель
+            try {
+                while (luate < Z) {
+                    if (depozit.isEmpty()) {
+                        System.out.println("Consumator-" + id + ": depozitul e gol, asteapta...");
+                    }
+                    char c = depozit.take(); // ждёт, пока в складе что-то появится
+                    luate++;
+                    System.out.println("Consumator-" + id + " a consumat " + c
+                            + " (" + luate + "/" + Z + ") | in depozit: " + depozit.size());
+                    Thread.sleep(300);
+                }
+                System.out.println("Consumator-" + id + " este satul: a luat " + Z + " obiecte");
+            } catch (InterruptedException e) {
+                return;
+            }
+        }
+    }
     // ===== PRODUCATOR =====
     static class Producator implements Runnable {
         static final int TOTAL = (Y * Z + F - 1) / F * F; // 9, округлённое вверх до кратного F = 10

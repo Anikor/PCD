@@ -4,7 +4,7 @@ import java.util.Random;
 import java.util.concurrent.Phaser;
 import java.util.concurrent.locks.ReentrantLock;
 
-public class ProdConsImpare {
+public class ProdConsPare {
     static final int CAPACITY = 12;
     static final int TARGET_TOTAL = 60;
     static final int PRODUCERS = 2;
@@ -35,7 +35,7 @@ public class ProdConsImpare {
             try {
                 if (producedTotal >= TARGET_TOTAL) return false;
                 if (buffer.size() == CAPACITY) return false;
-                int value = (rnd.nextInt(45) + 1) * 2;
+                int value = (rnd.nextInt(45) + 1) * 2;  // intervalul 2 - 90
                 buffer.addLast(value);
                 producedTotal++;
                 System.out.printf("%s a produs %d | stoc=%d/%d | totalProd=%d%n",

@@ -46,7 +46,6 @@ public class ProdConsImpare {
                 lock.unlock();
             }
         }
-
         boolean tryConsume(String name) {
             lock.lock();
             try {

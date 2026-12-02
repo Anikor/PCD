@@ -5,6 +5,8 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
+import javax.swing.*;
+import java.awt.*;
 public class Lab5 {
     static final int X = 4;   // producatori
     static final int Y = 3;   // consumatori
@@ -13,7 +15,34 @@ public class Lab5 {
     static final int F = 2;
     static BlockingQueue<Character> depozit = new ArrayBlockingQueue<>(D);
 
-    public static void main(String[] args) throws InterruptedException {
+    // ===== INTERFATA =====
+    static JTextArea jurnal;
+
+    static void creeazaFereastra() {
+        JFrame f = new JFrame("Lab5 - Producator / Consumator");
+
+        jurnal = new JTextArea();
+        jurnal.setEditable(false);
+        jurnal.setFont(new Font(Font.MONOSPACED, Font.PLAIN, 14));
+
+        f.add(new JScrollPane(jurnal));
+        f.setSize(650, 500);
+        f.setLocationRelativeTo(null);
+        f.setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
+        f.setVisible(true);
+    }
+
+    // Вызывается из любых потоков; окно меняется только в потоке Swing
+    static void log(String mesaj) {
+        SwingUtilities.invokeLater(() -> {
+            jurnal.append(mesaj + "\n");
+            jurnal.setCaretPosition(jurnal.getDocument().getLength());
+        });
+    }
+
+    public static void main(String[] args) throws Exception {
+        SwingUtilities.invokeAndWait(Lab5::creeazaFereastra);
+
         ExecutorService pool = Executors.newFixedThreadPool(X + Y); // 7 потоков
 
         for (int i = 1; i <= X; i++) pool.execute(new Producator(i));
@@ -22,7 +51,7 @@ public class Lab5 {
         pool.shutdown();                              // новых задач не принимаем
         pool.awaitTermination(60, TimeUnit.SECONDS);  // ждём, пока все задачи закончат
 
-        System.out.println("Gata: produse " + Producator.TOTAL
+        log("Gata: produse " + Producator.TOTAL
                 + ", consumate " + (Y * Z) + ", in depozit au ramas " + depozit.size());
     }
 
@@ -40,15 +69,15 @@ public class Lab5 {
             try {
                 while (luate < Z) {
                     if (depozit.isEmpty()) {
-                        System.out.println("Consumator-" + id + ": depozitul e gol, asteapta...");
+                        log("Consumator-" + id + ": depozitul e gol, asteapta...");
                     }
                     char c = depozit.take(); // ждёт, пока в складе что-то появится
                     luate++;
-                    System.out.println("Consumator-" + id + " a consumat " + c
+                    log("Consumator-" + id + " a consumat " + c
                             + " (" + luate + "/" + Z + ") | in depozit: " + depozit.size());
                     Thread.sleep(300);
                 }
-                System.out.println("Consumator-" + id + " este satul: a luat " + Z + " obiecte");
+                log("Consumator-" + id + " este satul: a luat " + Z + " obiecte");
             } catch (InterruptedException e) {
                 return;
             }
@@ -73,13 +102,13 @@ public class Lab5 {
                     for (int k = 0; k < F; k++) {        // производим F = 2 гласные
                         char c = VOCALE[(int) (Math.random() * VOCALE.length)];
                         if (depozit.remainingCapacity() == 0) {
-                            System.out.println("Producator-" + id + ": depozitul e plin, asteapta...");
+                            log("Producator-" + id + ": depozitul e plin, asteapta...");
                         }
                         depozit.put(c); // если склад полный, ждёт свободного места
-                        System.out.println("Producator-" + id + " a produs " + c
+                        log("Producator-" + id + " a produs " + c
                                 + " | in depozit: " + depozit.size() + "/" + D);
                         if (depozit.size() == D) {
-                            System.out.println(">>> Depozitul e plin");
+                            log("  Depozitul e plin");
                         }
                     }
                     Thread.sleep((int) (Math.random() * 100));
@@ -90,4 +119,3 @@ public class Lab5 {
         }
     }
 }
-

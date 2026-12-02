@@ -21,10 +21,10 @@ public class Producer implements Runnable {
                     }
                     int item = (random.nextInt(50) + 1) * 2;
                     if (Main.buffer.remainingCapacity() == 0) {
-                        System.out.println("⚠️ [Производитель " + id + "] Склад заполнен, ожидайте...");
+                        System.out.println("[Производитель " + id + "] Склад заполнен, ожидайте...");
                     }
                     Main.buffer.put(item);
-                    System.out.println("🧱 [Производитель " + id + "] произвел: " + item +
+                    System.out.println("[Производитель " + id + "] положил: " + item +
                             " | Всего произведено: " + (n + 1) +
                             " | Текущая емкость: " + Main.buffer.size() + "/" + Main.BUFFER_CAPACITY);
                 }

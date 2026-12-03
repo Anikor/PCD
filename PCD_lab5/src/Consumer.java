@@ -1,46 +1,41 @@
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ThreadLocalRandom;
 
-/**
- * Потребитель: забирает со склада гласные, пока не получит Z штук.
- * По завершении уменьшает счётчик всеНасытились — так координатор узнаёт,
- * что все потребители удовлетворены.
- */
 public class Consumer implements Runnable {
-    private static final int МИН_ПАУЗА_МС = 300;
-    private static final int МАКС_ПАУЗА_МС = 900;
+    private static final int MIN_PAUSE_MS = 300;
+    private static final int MAX_PAUSE_MS = 900;
 
-    private final Store склад;
-    private final String имя;
-    private final int номер;
-    private final int нужно;
-    private final CountDownLatch всеНасытились;
-    private final Main окно;
+    private final Store store;
+    private final String name;
+    private final int number;
+    private final int needed;
+    private final CountDownLatch allSatisfied;
+    private final Main window;
 
-    public Consumer(Store склад, int номер, int нужно, CountDownLatch всеНасытились, Main окно) {
-        this.склад = склад;
-        this.номер = номер;
-        this.имя = "Потребитель №" + номер;
-        this.нужно = нужно;
-        this.всеНасытились = всеНасытились;
-        this.окно = окно;
+    public Consumer(Store store, int number, int needed, CountDownLatch allSatisfied, Main window) {
+        this.store = store;
+        this.number = number;
+        this.name = "Потребитель №" + number;
+        this.needed = needed;
+        this.allSatisfied = allSatisfied;
+        this.window = window;
     }
 
     @Override
     public void run() {
-        окно.журнал(имя + " начал работу (поток " + Thread.currentThread().getName() + ")");
-        StringBuilder полученные = new StringBuilder();
+        window.log(name + " начал работу (поток " + Thread.currentThread().getName() + ")");
+        StringBuilder received = new StringBuilder();
         try {
-            for (int получено = 1; получено <= нужно; получено++) {
-                полученные.append(склад.взять(имя)).append(' ');
-                окно.обновитьПотребителя(номер, получено);
-                Thread.sleep(ThreadLocalRandom.current().nextInt(МИН_ПАУЗА_МС, МАКС_ПАУЗА_МС));
+            for (int receivedCount = 1; receivedCount <= needed; receivedCount++) {
+                received.append(store.take(name)).append(' ');
+                window.updateConsumer(number, receivedCount);
+                Thread.sleep(ThreadLocalRandom.current().nextInt(MIN_PAUSE_MS, MAX_PAUSE_MS));
             }
-            окно.журнал(">>> " + имя + " получил все " + нужно + " гласных (" + полученные.toString().trim() + "), завершён");
-        } catch (InterruptedException прерывание) {
-            окно.журнал(имя + " прерван (работа остановлена)");
+            window.log(">>> " + name + " получил все " + needed + " гласных (" + received.toString().trim() + "), завершён");
+        } catch (InterruptedException interruption) {
+            window.log(name + " прерван (работа остановлена)");
         } finally {
-            всеНасытились.countDown();
+            allSatisfied.countDown();
         }
     }
 }

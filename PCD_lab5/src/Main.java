@@ -9,30 +9,24 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
 
-/**
- * Вариант 7: производители создают гласные, потребители их забирают.
- * Графический интерфейс + запуск потоков в пуле (ExecutorService).
- */
 public class Main extends JFrame {
-    // --- параметры варианта 7 ---
-    static final int X = 3;  // количество производителей
-    static final int Y = 3;  // количество потребителей
-    static final int Z = 5;  // сколько гласных нужно каждому потребителю
-    static final int D = 6;  // вместимость склада
-    static final int F = 2;  // сколько гласных производитель создаёт за раз
 
-    private static final DateTimeFormatter ФОРМАТ_ВРЕМЕНИ = DateTimeFormatter.ofPattern("HH:mm:ss.SSS");
+    static final int X = 3;  //произв
+    static final int Y = 3;  //потреб
+    static final int Z = 5;  //гласных на потреб
+    static final int D = 6;  //склад
+    static final int F = 2;  //гласных произв за раз
 
-    // --- элементы окна ---
-    private final JButton кнопкаСтарт = new JButton("Старт");
-    private final JButton кнопкаСтоп = new JButton("Стоп");
-    private final JTextArea полеЖурнала = new JTextArea();
-    private final JProgressBar заполненностьСклада = new JProgressBar(0, D);
-    private final JLabel содержимоеСклада = new JLabel("[]");
-    private final JProgressBar[] полосыПотребителей = new JProgressBar[Y];
+    private static final DateTimeFormatter TIME_FORMAT = DateTimeFormatter.ofPattern("HH:mm:ss.SSS");
 
-    // поток, который управляет запуском (нужен, чтобы кнопка "Стоп" могла его прервать)
-    private volatile Thread координатор;
+    private final JButton startButton = new JButton("Старт");
+    private final JButton stopButton = new JButton("Стоп");
+    private final JTextArea logArea = new JTextArea();
+    private final JProgressBar storeFillBar = new JProgressBar(0, D);
+    private final JLabel storeContentsLabel = new JLabel("[]");
+    private final JProgressBar[] consumerBars = new JProgressBar[Y];
+
+    private volatile Thread coordinator;
 
     public Main() {
         super("Вариант 7: X=" + X + ", Y=" + Y + ", Z=" + Z + ", D=" + D + ", F=" + F + " — гласные");
@@ -40,143 +34,130 @@ public class Main extends JFrame {
         setSize(1000, 600);
         setLocationRelativeTo(null);
 
-        // верхняя панель с кнопками
-        JPanel верх = new JPanel(new FlowLayout(FlowLayout.LEFT));
-        верх.add(кнопкаСтарт);
-        верх.add(кнопкаСтоп);
-        кнопкаСтоп.setEnabled(false);
+        JPanel topPanel = new JPanel(new FlowLayout(FlowLayout.LEFT));
+        topPanel.add(startButton);
+        topPanel.add(stopButton);
+        stopButton.setEnabled(false);
 
-        // журнал событий
-        полеЖурнала.setEditable(false);
-        полеЖурнала.setFont(new Font(Font.MONOSPACED, Font.PLAIN, 13));
-        JScrollPane прокрутка = new JScrollPane(полеЖурнала);
-        прокрутка.setBorder(BorderFactory.createTitledBorder("Журнал событий"));
+        logArea.setEditable(false);
+        logArea.setFont(new Font(Font.MONOSPACED, Font.PLAIN, 13));
+        JScrollPane scrollPane = new JScrollPane(logArea);
+        scrollPane.setBorder(BorderFactory.createTitledBorder("Журнал событий"));
 
-        // панель склада
-        JPanel панельСклада = new JPanel(new BorderLayout(5, 5));
-        панельСклада.setBorder(BorderFactory.createTitledBorder("Склад"));
-        заполненностьСклада.setStringPainted(true);
-        панельСклада.add(заполненностьСклада, BorderLayout.NORTH);
-        панельСклада.add(содержимоеСклада, BorderLayout.CENTER);
+        JPanel storePanel = new JPanel(new BorderLayout(5, 5));
+        storePanel.setBorder(BorderFactory.createTitledBorder("Склад"));
+        storeFillBar.setStringPainted(true);
+        storePanel.add(storeFillBar, BorderLayout.NORTH);
+        storePanel.add(storeContentsLabel, BorderLayout.CENTER);
 
-        // панель потребителей: по полосе прогресса на каждого
-        JPanel панельПотребителей = new JPanel();
-        панельПотребителей.setLayout(new BoxLayout(панельПотребителей, BoxLayout.Y_AXIS));
-        панельПотребителей.setBorder(BorderFactory.createTitledBorder("Потребители"));
+        JPanel consumersPanel = new JPanel();
+        consumersPanel.setLayout(new BoxLayout(consumersPanel, BoxLayout.Y_AXIS));
+        consumersPanel.setBorder(BorderFactory.createTitledBorder("Потребители"));
         for (int i = 0; i < Y; i++) {
-            полосыПотребителей[i] = new JProgressBar(0, Z);
-            полосыПотребителей[i].setStringPainted(true);
-            панельПотребителей.add(полосыПотребителей[i]);
-            панельПотребителей.add(Box.createVerticalStrut(5));
+            consumerBars[i] = new JProgressBar(0, Z);
+            consumerBars[i].setStringPainted(true);
+            consumersPanel.add(consumerBars[i]);
+            consumersPanel.add(Box.createVerticalStrut(5));
         }
 
-        JPanel справа = new JPanel(new BorderLayout(5, 5));
-        справа.setPreferredSize(new Dimension(320, 0));
-        справа.add(панельСклада, BorderLayout.NORTH);
-        справа.add(панельПотребителей, BorderLayout.CENTER);
+        JPanel rightPanel = new JPanel(new BorderLayout(5, 5));
+        rightPanel.setPreferredSize(new Dimension(320, 0));
+        rightPanel.add(storePanel, BorderLayout.NORTH);
+        rightPanel.add(consumersPanel, BorderLayout.CENTER);
 
-        add(верх, BorderLayout.NORTH);
-        add(прокрутка, BorderLayout.CENTER);
-        add(справа, BorderLayout.EAST);
+        add(topPanel, BorderLayout.NORTH);
+        add(scrollPane, BorderLayout.CENTER);
+        add(rightPanel, BorderLayout.EAST);
 
-        сброситьИндикаторы();
-        кнопкаСтарт.addActionListener(e -> запустить());
-        кнопкаСтоп.addActionListener(e -> остановить());
+        resetIndicators();
+        startButton.addActionListener(e -> start());
+        stopButton.addActionListener(e -> stop());
     }
 
-    private void сброситьИндикаторы() {
-        обновитьСклад(Collections.<Character>emptyList());
-        for (int i = 1; i <= Y; i++) обновитьПотребителя(i, 0);
+    //--------------------------------------------------------------------------------------------------------
+
+    private void resetIndicators() {
+        updateStore(Collections.<Character>emptyList());
+        for (int i = 1; i <= Y; i++) updateConsumer(i, 0);
     }
 
-    /** Кнопка "Старт": очищаем окно и запускаем координатор в отдельном потоке. */
-    private void запустить() {
-        полеЖурнала.setText("");
-        сброситьИндикаторы();
-        переключитьКнопки(true);
-        // координатор ждёт потребителей — в потоке интерфейса (EDT) этого делать нельзя, окно зависнет
-        координатор = new Thread(this::выполнить, "Координатор");
-        координатор.start();
+    private void start() {
+        logArea.setText("");
+        resetIndicators();
+        toggleButtons(true);
+        coordinator = new Thread(this::runSimulation, "Координатор");
+        coordinator.start();
     }
 
-    /** Кнопка "Стоп": прерываем координатор, он сам остановит пул. */
-    private void остановить() {
-        Thread к = координатор;
-        if (к != null) к.interrupt();
+    private void stop() {
+        Thread c = coordinator;
+        if (c != null) c.interrupt();
     }
 
-    /** Основная логика: создать склад и пул, запустить всех и дождаться потребителей. */
-    private void выполнить() {
-        журнал("=== Старт: " + X + " производителя, " + Y + " потребителя, склад на " + D + " мест ===");
-        Store склад = new Store(D, this);
-        CountDownLatch всеНасытились = new CountDownLatch(Y);
+    private void runSimulation() {
+        log("=== Старт: " + X + " производителя, " + Y + " потребителя, склад на " + D + " мест ===");
+        Store store = new Store(D, this);
+        CountDownLatch allSatisfied = new CountDownLatch(Y);
 
-        // пул фиксированного размера: ровно X + Y потоков, по одному на каждого участника
-        ExecutorService пул = Executors.newFixedThreadPool(X + Y);
+        ExecutorService pool = Executors.newFixedThreadPool(X + Y);
 
         for (int i = 1; i <= X; i++) {
-            пул.execute(new Producer(склад, "Производитель №" + i, F, this));
+            pool.execute(new Producer(store, "Производитель №" + i, F, this));
         }
         for (int i = 1; i <= Y; i++) {
-            пул.execute(new Consumer(склад, i, Z, всеНасытились, this));
+            pool.execute(new Consumer(store, i, Z, allSatisfied, this));
         }
 
-        boolean остановленоВручную = false;
+        boolean stoppedManually = false;
         try {
-            всеНасытились.await(); // ждём, пока каждый потребитель получит Z гласных
+            allSatisfied.await();
         } catch (InterruptedException e) {
-            остановленоВручную = true;
+            stoppedManually = true;
         }
 
-        // производители работают бесконечно, поэтому shutdownNow() прерывает (interrupt) все потоки пула
-        пул.shutdownNow();
+        pool.shutdownNow();
         try {
-            if (!пул.awaitTermination(3, TimeUnit.SECONDS)) {
-                журнал("Не все потоки успели завершиться");
+            if (!pool.awaitTermination(3, TimeUnit.SECONDS)) {
+                log("Не все потоки успели завершиться");
             }
         } catch (InterruptedException ignored) {
         }
 
-        журнал(остановленоВручную
+        log(stoppedManually
                 ? "=== Работа остановлена пользователем ==="
                 : "=== Все потребители удовлетворены, работа окончена ===");
-        SwingUtilities.invokeLater(() -> переключитьКнопки(false));
+        SwingUtilities.invokeLater(() -> toggleButtons(false));
     }
 
-    private void переключитьКнопки(boolean идётРабота) {
-        кнопкаСтарт.setEnabled(!идётРабота);
-        кнопкаСтоп.setEnabled(идётРабота);
+    private void toggleButtons(boolean running) {
+        startButton.setEnabled(!running);
+        stopButton.setEnabled(running);
     }
 
-    // ---------- методы для потоков (менять Swing можно только из EDT, поэтому invokeLater) ----------
-
-    /** Добавить строку в журнал (и в консоль). */
-    public void журнал(String сообщение) {
-        String строка = LocalTime.now().format(ФОРМАТ_ВРЕМЕНИ) + "  " + сообщение;
-        System.out.println(строка);
+    public void log(String message) {
+        String line = LocalTime.now().format(TIME_FORMAT) + "  " + message;
+        System.out.println(line);
         SwingUtilities.invokeLater(() -> {
-            полеЖурнала.append(строка + "\n");
-            полеЖурнала.setCaretPosition(полеЖурнала.getDocument().getLength());
+            logArea.append(line + "\n");
+            logArea.setCaretPosition(logArea.getDocument().getLength());
         });
     }
 
-    /** Показать текущее содержимое склада. */
-    public void обновитьСклад(List<Character> содержимое) {
+    public void updateStore(List<Character> contents) {
         SwingUtilities.invokeLater(() -> {
-            заполненностьСклада.setValue(содержимое.size());
-            String состояние = содержимое.isEmpty() ? " (ПУСТ)"
-                    : содержимое.size() >= D ? " (ПОЛОН)" : "";
-            заполненностьСклада.setString(содержимое.size() + " / " + D + состояние);
-            содержимоеСклада.setText(содержимое.toString());
+            storeFillBar.setValue(contents.size());
+            String status = contents.isEmpty() ? " (ПУСТ)"
+                    : contents.size() >= D ? " (ПОЛОН)" : "";
+            storeFillBar.setString(contents.size() + " / " + D + status);
+            storeContentsLabel.setText(contents.toString());
         });
     }
 
-    /** Показать, сколько гласных уже получил потребитель с данным номером (с 1). */
-    public void обновитьПотребителя(int номер, int получено) {
+    public void updateConsumer(int number, int receivedCount) {
         SwingUtilities.invokeLater(() -> {
-            JProgressBar полоса = полосыПотребителей[номер - 1];
-            полоса.setValue(получено);
-            полоса.setString("Потребитель №" + номер + ": " + получено + " / " + Z);
+            JProgressBar bar = consumerBars[number - 1];
+            bar.setValue(receivedCount);
+            bar.setString("Потребитель №" + number + ": " + receivedCount + " / " + Z);
         });
     }
 

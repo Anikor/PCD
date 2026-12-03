@@ -1,47 +1,41 @@
 import java.util.concurrent.ThreadLocalRandom;
 
-/**
- * Производитель: бесконечно создаёт партии по F случайных гласных и кладёт их на склад.
- * Останавливается, когда пул потоков прерывает его (shutdownNow).
- */
 public class Producer implements Runnable {
-    private static final String ГЛАСНЫЕ = "АЕЁИОУЫЭЮЯ";
-    private static final int МИН_ПАУЗА_МС = 200;
-    private static final int МАКС_ПАУЗА_МС = 700;
+    private static final String VOWELS = "АЕЁИОУЫЭЮЯ";
+    private static final int MIN_PAUSE_MS = 200;
+    private static final int MAX_PAUSE_MS = 700;
 
-    private final Store склад;
-    private final String имя;
-    private final int размерПартии;
-    private final Main окно;
+    private final Store store;
+    private final String name;
+    private final int batchSize;
+    private final Main window;
 
-    public Producer(Store склад, String имя, int размерПартии, Main окно) {
-        this.склад = склад;
-        this.имя = имя;
-        this.размерПартии = размерПартии;
-        this.окно = окно;
+    public Producer(Store store, String name, int batchSize, Main window) {
+        this.store = store;
+        this.name = name;
+        this.batchSize = batchSize;
+        this.window = window;
     }
 
-    /** Создаёт партию из F случайных гласных. */
-    private char[] создатьПартию() {
-        ThreadLocalRandom случай = ThreadLocalRandom.current();
-        char[] партия = new char[размерПартии];
-        for (int i = 0; i < партия.length; i++) {
-            партия[i] = ГЛАСНЫЕ.charAt(случай.nextInt(ГЛАСНЫЕ.length()));
+    private char[] createBatch() {
+        ThreadLocalRandom random = ThreadLocalRandom.current();
+        char[] batch = new char[batchSize];
+        for (int i = 0; i < batch.length; i++) {
+            batch[i] = VOWELS.charAt(random.nextInt(VOWELS.length()));
         }
-        return партия;
+        return batch;
     }
 
     @Override
     public void run() {
-        окно.журнал(имя + " начал работу (поток " + Thread.currentThread().getName() + ")");
+        window.log(name + " начал работу (поток " + Thread.currentThread().getName() + ")");
         try {
             while (!Thread.currentThread().isInterrupted()) {
-                склад.положить(имя, создатьПартию());
-                Thread.sleep(ThreadLocalRandom.current().nextInt(МИН_ПАУЗА_МС, МАКС_ПАУЗА_МС));
+                store.put(name, createBatch());
+                Thread.sleep(ThreadLocalRandom.current().nextInt(MIN_PAUSE_MS, MAX_PAUSE_MS));
             }
-        } catch (InterruptedException прерывание) {
-            // нормальная остановка: потребители насытились, пул прервал поток
+        } catch (InterruptedException interruption) {
         }
-        окно.журнал(имя + " остановлен");
+        window.log(name + " остановлен");
     }
 }

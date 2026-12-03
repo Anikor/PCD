@@ -8,7 +8,6 @@ public class Store {
     private final int capacity;
     private final Main window;
 
-    // true = "честный" замок: потоки получают его в порядке очереди
     private final ReentrantLock lock = new ReentrantLock(true);
     private final Condition notFull = lock.newCondition();
     private final Condition notEmpty = lock.newCondition();
@@ -18,48 +17,28 @@ public class Store {
         this.window = window;
     }
 
-    public void put(String producer, char[] batch) throws InterruptedException {
-        lock.lockInterruptibly();
-        try {
-            for (char vowel : batch) {
-                boolean warned = false;
-                while (items.size() >= capacity) {
-                    if (!warned) {
-                        window.log("[ПОЛОН] Склад полон — " + producer + " ждёт");
-                        warned = true;
-                    }
-                    notFull.await();
-                }
-                items.addLast(vowel);
-                window.log(producer + " положил: " + vowel
-                        + "   | на складе " + items.size() + "/" + capacity + ": " + items);
-                window.updateStore(new ArrayList<>(items));
-                notEmpty.signalAll();
+    public synchronized void put(String producer, char[] batch) throws InterruptedException {
+        for (char vowel : batch) {
+            while (items.size() >= capacity) {
+                window.log("[ПОЛОН] Склад полон — " + producer + " ждёт");
+                wait();
             }
-        } finally {
-            lock.unlock();
+            items.addLast(vowel);
+            window.log(producer + " положил: " + vowel + " | " + items);
+            window.updateStore(new ArrayList<>(items));
+            notifyAll();
         }
     }
 
-    public char take(String consumer) throws InterruptedException {
-        lock.lockInterruptibly();
-        try {
-            boolean warned = false;
-            while (items.isEmpty()) {
-                if (!warned) {
-                    window.log("[ПУСТ] Склад пуст — " + consumer + " ждёт");
-                    warned = true;
-                }
-                notEmpty.await();
-            }
-            char vowel = items.removeFirst();
-            window.log(consumer + " взял: " + vowel
-                    + "   | на складе " + items.size() + "/" + capacity + ": " + items);
-            window.updateStore(new ArrayList<>(items));
-            notFull.signalAll();
-            return vowel;
-        } finally {
-            lock.unlock();
+    public synchronized char take(String consumer) throws InterruptedException {
+        while (items.isEmpty()) {
+            window.log("[ПУСТ] Склад пуст — " + consumer + " ждёт");
+            wait();
         }
+        char vowel = items.removeFirst();
+        window.log(consumer + " взял: " + vowel + " | " + items);
+        window.updateStore(new ArrayList<>(items));
+        notifyAll();
+        return vowel;
     }
 }

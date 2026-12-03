@@ -69,33 +69,28 @@ public class Main extends JFrame {
         add(scrollPane, BorderLayout.CENTER);
         add(rightPanel, BorderLayout.EAST);
 
-        resetIndicators();
-        startButton.addActionListener(e -> start());
-        stopButton.addActionListener(e -> stop());
+        updateStore(Collections.<Character>emptyList());
+        for (int i = 1; i <= Y; i++) updateConsumer(i, 0);
+
+        startButton.addActionListener(e -> {
+            logArea.setText("");
+            updateStore(Collections.<Character>emptyList());
+            for (int i = 1; i <= Y; i++) updateConsumer(i, 0);
+            startButton.setEnabled(false);
+            stopButton.setEnabled(true);
+            coordinator = new Thread(this::runSimulation, "Координатор");
+            coordinator.start();
+        });
+        stopButton.addActionListener(e -> {
+            Thread c = coordinator;
+            if (c != null) c.interrupt();
+        });
     }
 
     //--------------------------------------------------------------------------------------------------------
 
-    private void resetIndicators() {
-        updateStore(Collections.<Character>emptyList());
-        for (int i = 1; i <= Y; i++) updateConsumer(i, 0);
-    }
-
-    private void start() {
-        logArea.setText("");
-        resetIndicators();
-        toggleButtons(true);
-        coordinator = new Thread(this::runSimulation, "Координатор");
-        coordinator.start();
-    }
-
-    private void stop() {
-        Thread c = coordinator;
-        if (c != null) c.interrupt();
-    }
-
     private void runSimulation() {
-        log("=== Старт: " + X + " производителя, " + Y + " потребителя, склад на " + D + " мест ===");
+        log(" Старт: " + X + " производителя, " + Y + " потребителя, склад на " + D + " мест ===");
         Store store = new Store(D, this);
         CountDownLatch allSatisfied = new CountDownLatch(Y);
 
@@ -126,12 +121,10 @@ public class Main extends JFrame {
         log(stoppedManually
                 ? "=== Работа остановлена пользователем ==="
                 : "=== Все потребители удовлетворены, работа окончена ===");
-        SwingUtilities.invokeLater(() -> toggleButtons(false));
-    }
-
-    private void toggleButtons(boolean running) {
-        startButton.setEnabled(!running);
-        stopButton.setEnabled(running);
+        SwingUtilities.invokeLater(() -> {
+            startButton.setEnabled(true);
+            stopButton.setEnabled(false);
+        });
     }
 
     public void log(String message) {

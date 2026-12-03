@@ -48,8 +48,8 @@ public class Lab5 {
         for (int i = 1; i <= X; i++) pool.execute(new Producator(i));
         for (int i = 1; i <= Y; i++) pool.execute(new Consumator(i));
 
-        pool.shutdown();                              // новых задач не принимаем
-        pool.awaitTermination(60, TimeUnit.SECONDS);  // ждём, пока все задачи закончат
+        pool.shutdown();
+        pool.awaitTermination(60, TimeUnit.SECONDS);
 
         log("Gata: produse " + Producator.TOTAL
                 + ", consumate " + (Y * Z) + ", in depozit au ramas " + depozit.size());
@@ -65,13 +65,13 @@ public class Lab5 {
 
         @Override
         public void run() {
-            int luate = 0; // сколько взял именно этот потребитель
+            int luate = 0;
             try {
                 while (luate < Z) {
                     if (depozit.isEmpty()) {
                         log("Consumator-" + id + ": depozitul e gol, asteapta...");
                     }
-                    char c = depozit.take(); // ждёт, пока в складе что-то появится
+                    char c = depozit.take();
                     luate++;
                     log("Consumator-" + id + " a consumat " + c
                             + " (" + luate + "/" + Z + ") | in depozit: " + depozit.size());
@@ -99,7 +99,7 @@ public class Lab5 {
         public void run() {
             try {
                 while (rezervate.getAndAdd(F) < TOTAL) { // резервируем F объектов из общего числа
-                    for (int k = 0; k < F; k++) {        // производим F = 2 гласные
+                    for (int k = 0; k < F; k++) {
                         char c = VOCALE[(int) (Math.random() * VOCALE.length)];
                         if (depozit.remainingCapacity() == 0) {
                             log("Producator-" + id + ": depozitul e plin, asteapta...");

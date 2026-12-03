@@ -1,16 +1,10 @@
 import java.util.ArrayList;
 import java.util.LinkedList;
-import java.util.concurrent.locks.Condition;
-import java.util.concurrent.locks.ReentrantLock;
 
 public class Store {
     private final LinkedList<Character> items = new LinkedList<>();
     private final int capacity;
     private final Main window;
-
-    private final ReentrantLock lock = new ReentrantLock(true);
-    private final Condition notFull = lock.newCondition();
-    private final Condition notEmpty = lock.newCondition();
 
     public Store(int capacity, Main window) {
         this.capacity = capacity;

@@ -1,7 +1,8 @@
 // Individual work: Sleeping Barber - PAIR version (two students, one file)
-// Student 1 (me):        WaitingRoom      -> ReentrantLock (lock/unlock) + Condition (await/signal)
+// Student 1 (me):        WaitingRoom      -> ReentrantLock (lock/unlock) only
 // Student 2 (colleague): Barber, Client   -> CyclicBarrier (barber and client meet at a barrier)
 // COMMON part: constants, window, log, main (the two thread pools)
+
 import java.util.ArrayDeque;
 import java.util.Deque;
 import java.util.concurrent.BrokenBarrierException;
@@ -9,12 +10,11 @@ import java.util.concurrent.CyclicBarrier;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
-import java.util.concurrent.locks.Condition;
 import java.util.concurrent.locks.ReentrantLock;
 import javax.swing.*;
 import java.awt.*;
 
-public class SleepingBarberPair {
+public class SleepingBarberPair{
 
     // =====================================================
     // COMMON PART (agreed together)
@@ -24,6 +24,7 @@ public class SleepingBarberPair {
     static final int CLIENTS = 12;      // clients in total
     static final int HAIRCUT_MS = 1000; // haircut duration
     static final int ARRIVAL_MS = 400;  // max pause between two clients
+    static final int CHECK_MS = 100;    // how often a sleeping barber checks the room
 
     static JTextArea logArea;
 
@@ -53,7 +54,7 @@ public class SleepingBarberPair {
     //  - WaitingRoom (часть 1) даёт три метода: sit(client), next(barberId), haircutDone()
     //  - Client (часть 2) имеет поле id и свой барьер barrier на двоих (клиент + парикмахер)
     public static void main(String[] args) throws Exception {
-        SwingUtilities.invokeAndWait(SleepingBarberPair::createWindow);
+        SwingUtilities.invokeAndWait(SleepingBarberPairLock::createWindow);
 
         WaitingRoom room = new WaitingRoom();
 
@@ -81,11 +82,10 @@ public class SleepingBarberPair {
 
     // =====================================================
     // PART OF STUDENT 1 (me): WAITING ROOM
-    // ReentrantLock (lock/unlock) + Condition (await/signal)
+    // Only ReentrantLock (lock/unlock). The barber "sleeps" with Thread.sleep and checks again.
     // =====================================================
     static class WaitingRoom {
         private final ReentrantLock lock = new ReentrantLock();
-        private final Condition hasClient = lock.newCondition(); // "in the room there is a client"
         private final Deque<Client> chairs = new ArrayDeque<>();  // клиенты на стульях
         private int served = 0;
         private int left = 0;
@@ -101,24 +101,29 @@ public class SleepingBarberPair {
                 chairs.addLast(client);
                 log("Client-" + client.id + " sat down | free chairs: "
                         + (CHAIRS - chairs.size()) + "/" + CHAIRS);
-                hasClient.signal(); // разбудить одного спящего парикмахера
                 return true;
             } finally {
                 lock.unlock();
             }
         }
 
-        // Парикмахер берёт следующего клиента; если никого нет - спит
+        // Парикмахер берёт следующего клиента; если никого нет - спит и проверяет снова
         Client next(int barberId) throws InterruptedException {
-            lock.lock();
-            try {
-                while (chairs.isEmpty()) {
-                    log("Barber-" + barberId + ": no clients, sleeping...");
-                    hasClient.await(); // отпускает lock и ждёт signal()
+            boolean sleeping = false;
+            while (true) {
+                lock.lock();
+                try {
+                    if (!chairs.isEmpty()) {
+                        return chairs.removeFirst();
+                    }
+                } finally {
+                    lock.unlock();
                 }
-                return chairs.removeFirst();
-            } finally {
-                lock.unlock();
+                if (!sleeping) {
+                    log("Barber-" + barberId + ": no clients, sleeping...");
+                    sleeping = true;
+                }
+                Thread.sleep(CHECK_MS); // замок отпущен, пока спим
             }
         }
 

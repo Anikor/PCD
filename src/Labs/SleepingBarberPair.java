@@ -54,7 +54,7 @@ public class SleepingBarberPair{
     //  - WaitingRoom (часть 1) даёт три метода: sit(client), next(barberId), haircutDone()
     //  - Client (часть 2) имеет поле id и свой барьер barrier на двоих (клиент + парикмахер)
     public static void main(String[] args) throws Exception {
-        SwingUtilities.invokeAndWait(SleepingBarberPairLock::createWindow);
+        SwingUtilities.invokeAndWait(SleepingBarberPair::createWindow);
 
         WaitingRoom room = new WaitingRoom();
 

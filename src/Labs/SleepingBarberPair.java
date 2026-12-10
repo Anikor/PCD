@@ -1,8 +1,3 @@
-// Individual work: Sleeping Barber - PAIR version (two students, one file)
-// Student 1 (me):        WaitingRoom      -> ReentrantLock (lock/unlock) only
-// Student 2 (colleague): Barber, Client   -> CyclicBarrier (barber and client meet at a barrier)
-// COMMON part: constants, window, log, main (the two thread pools)
-
 import java.util.ArrayDeque;
 import java.util.Deque;
 import java.util.concurrent.BrokenBarrierException;
@@ -16,15 +11,11 @@ import java.awt.*;
 
 public class SleepingBarberPair{
 
-    // =====================================================
-    // COMMON PART (agreed together)
-    // =====================================================
-    static final int BARBERS = 2;       // number of barbers
-    static final int CHAIRS = 3;        // chairs in the waiting room
-    static final int CLIENTS = 12;      // clients in total
-    static final int HAIRCUT_MS = 1000; // haircut duration
-    static final int ARRIVAL_MS = 400;  // max pause between two clients
-    static final int CHECK_MS = 100;    // how often a sleeping barber checks the room
+    static final int BARBERS = 2;
+    static final int CHAIRS = 3;
+    static final int CLIENTS = 12;
+    static final int HAIRCUT_MS = 1000;
+    static final int ARRIVAL_MS = 400;
 
     static JTextArea logArea;
 
@@ -42,7 +33,6 @@ public class SleepingBarberPair{
         frame.setVisible(true);
     }
 
-    // Можно вызывать из любого потока; окно меняется только в потоке Swing
     static void log(String message) {
         SwingUtilities.invokeLater(() -> {
             logArea.append(message + "\n");
@@ -50,17 +40,12 @@ public class SleepingBarberPair{
         });
     }
 
-    // Договор между частями:
-    //  - WaitingRoom (часть 1) даёт три метода: sit(client), next(barberId), haircutDone()
-    //  - Client (часть 2) имеет поле id и свой барьер barrier на двоих (клиент + парикмахер)
     public static void main(String[] args) throws Exception {
         SwingUtilities.invokeAndWait(SleepingBarberPair::createWindow);
 
         WaitingRoom room = new WaitingRoom();
 
         ExecutorService barberPool = Executors.newFixedThreadPool(BARBERS);
-        // Потоков хватает на всех, кто может одновременно сидеть и стричься (3 + 2),
-        // плюс запас, чтобы лишний клиент мог прийти и уйти
         ExecutorService clientPool = Executors.newFixedThreadPool(CHAIRS + BARBERS + 2);
 
         for (int i = 1; i <= BARBERS; i++) {
@@ -72,25 +57,20 @@ public class SleepingBarberPair{
             Thread.sleep((int) (Math.random() * ARRIVAL_MS));
         }
 
-        clientPool.shutdown();                              // new clients will not come
-        clientPool.awaitTermination(60, TimeUnit.SECONDS);  // client finishes only after his haircut (or when he leaves)
-        barberPool.shutdownNow();                           // wake up sleeping barbers and stop them
-        barberPool.awaitTermination(5, TimeUnit.SECONDS);
+        clientPool.shutdown();
+        clientPool.awaitTermination(60, TimeUnit.SECONDS);
+        barberPool.shutdownNow();
+        barberPool.awaitTermination(60, TimeUnit.SECONDS);
 
         log("Done: " + room.report());
     }
 
-    // =====================================================
-    // PART OF STUDENT 1 (me): WAITING ROOM
-    // Only ReentrantLock (lock/unlock). The barber "sleeps" with Thread.sleep and checks again.
-    // =====================================================
     static class WaitingRoom {
         private final ReentrantLock lock = new ReentrantLock();
-        private final Deque<Client> chairs = new ArrayDeque<>();  // клиенты на стульях
+        private final Deque<Client> chairs = new ArrayDeque<>();
         private int served = 0;
         private int left = 0;
 
-        // Клиент пытается сесть. true - сел, false - мест нет
         boolean sit(Client client) {
             lock.lock();
             try {
@@ -107,7 +87,6 @@ public class SleepingBarberPair{
             }
         }
 
-        // Парикмахер берёт следующего клиента; если никого нет - спит и проверяет снова
         Client next(int barberId) throws InterruptedException {
             boolean sleeping = false;
             while (true) {
@@ -123,11 +102,10 @@ public class SleepingBarberPair{
                     log("Barber-" + barberId + ": no clients, sleeping...");
                     sleeping = true;
                 }
-                Thread.sleep(CHECK_MS); // замок отпущен, пока спим
+                Thread.sleep(100);
             }
         }
 
-        // Парикмахер закончил стрижку
         void haircutDone() {
             lock.lock();
             try {
@@ -147,10 +125,10 @@ public class SleepingBarberPair{
         }
     }
 
-    // =====================================================
-    // PART OF STUDENT 2 (colleague): BARBER and CLIENT
-    // CyclicBarrier for two parties: the client and the barber
-    // =====================================================
+
+
+
+
     static class Barber implements Runnable {
         private final int id;
         private final WaitingRoom room;
@@ -164,12 +142,12 @@ public class SleepingBarberPair{
         public void run() {
             try {
                 while (true) {
-                    Client client = room.next(id);   // sleeps here if the room is empty
-                    client.barrier.await();          // meet the client: haircut starts when both are here
+                    Client client = room.next(id);
+                    client.barrier.await();
                     log("Barber-" + id + " is cutting hair of Client-" + client.id);
                     Thread.sleep(HAIRCUT_MS);
                     log("Barber-" + id + " finished the haircut");
-                    client.barrier.await();          // finish together with the client
+                    client.barrier.await();
                     room.haircutDone();
                 }
             } catch (InterruptedException e) {
@@ -183,8 +161,7 @@ public class SleepingBarberPair{
     static class Client implements Runnable {
         final int id;
         private final WaitingRoom room;
-        final CyclicBarrier barrier = new CyclicBarrier(2); // this client + one barber
-
+        final CyclicBarrier barrier = new CyclicBarrier(2);
         Client(int id, WaitingRoom room) {
             this.id = id;
             this.room = room;
@@ -197,9 +174,9 @@ public class SleepingBarberPair{
                 return;
             }
             try {
-                barrier.await();                     // wait for the barber
+                barrier.await();
                 log("Client-" + id + " is getting a haircut");
-                barrier.await();                     // wait until the haircut is finished
+                barrier.await();
                 log("Client-" + id + " leaves with a new haircut");
             } catch (InterruptedException | BrokenBarrierException e) {
                 return;

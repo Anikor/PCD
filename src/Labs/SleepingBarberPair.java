@@ -126,61 +126,58 @@ public class SleepingBarberPair{
     }
 
 
+        static class Barber implements Runnable {
+            private final int id;
+            private final WaitingRoom room;
 
+            Barber(int id, WaitingRoom room) {
+                this.id = id;
+                this.room = room;
+            }
 
-
-    static class Barber implements Runnable {
-        private final int id;
-        private final WaitingRoom room;
-
-        Barber(int id, WaitingRoom room) {
-            this.id = id;
-            this.room = room;
-        }
-
-        @Override
-        public void run() {
-            try {
-                while (true) {
-                    Client client = room.next(id);
-                    client.barrier.await();
-                    log("Barber-" + id + " is cutting hair of Client-" + client.id);
-                    Thread.sleep(HAIRCUT_MS);
-                    log("Barber-" + id + " finished the haircut");
-                    client.barrier.await();
-                    room.haircutDone();
+            @Override
+            public void run() {
+                try {
+                    while (true) {
+                        Client client = room.next(id);
+                        client.barrier.await();
+                        log("Barber-" + id + " is cutting hair of Client-" + client.id);
+                        Thread.sleep(HAIRCUT_MS);
+                        log("Barber-" + id + " finished the haircut");
+                        client.barrier.await();
+                        room.haircutDone();
+                    }
+                } catch (InterruptedException e) {
+                    log("Barber-" + id + " goes home");
+                } catch (BrokenBarrierException e) {
+                    return;
                 }
-            } catch (InterruptedException e) {
-                log("Barber-" + id + " goes home");
-            } catch (BrokenBarrierException e) {
-                return;
+            }
+        }
+
+        static class Client implements Runnable {
+            final int id;
+            private final WaitingRoom room;
+            final CyclicBarrier barrier = new CyclicBarrier(2);
+            Client(int id, WaitingRoom room) {
+                this.id = id;
+                this.room = room;
+            }
+
+            @Override
+            public void run() {
+                if (!room.sit(this)) {
+                    log("Client-" + id + ": no free chair, leaves");
+                    return;
+                }
+                try {
+                    barrier.await();
+                    log("Client-" + id + " is getting a haircut");
+                    barrier.await();
+                    log("Client-" + id + " leaves with a new haircut");
+                } catch (InterruptedException | BrokenBarrierException e) {
+                    return;
+                }
             }
         }
     }
-
-    static class Client implements Runnable {
-        final int id;
-        private final WaitingRoom room;
-        final CyclicBarrier barrier = new CyclicBarrier(2);
-        Client(int id, WaitingRoom room) {
-            this.id = id;
-            this.room = room;
-        }
-
-        @Override
-        public void run() {
-            if (!room.sit(this)) {
-                log("Client-" + id + ": no free chair, leaves");
-                return;
-            }
-            try {
-                barrier.await();
-                log("Client-" + id + " is getting a haircut");
-                barrier.await();
-                log("Client-" + id + " leaves with a new haircut");
-            } catch (InterruptedException | BrokenBarrierException e) {
-                return;
-            }
-        }
-    }
-}
